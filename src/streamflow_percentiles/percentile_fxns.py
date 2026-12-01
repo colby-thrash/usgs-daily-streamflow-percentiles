@@ -43,7 +43,8 @@ def calculate_single_day_percentile_thresholds(df, month_day, col='value') -> pd
         df of percentiles with date (mm-dd) as index and percentile_level as columns
     '''
 
-    s_doy = hyswap.filter_data_by_month_day(df, month_day, col)
+    # drop_na: NaN n-day averages (gaps, -999999) are not counted as years of record
+    s_doy = hyswap.filter_data_by_month_day(df, month_day, col, drop_na=True)
     return hyswap.calculate_fixed_percentile_thresholds(s_doy, percentiles=PERCENTILE_LEVELS)
 
 
