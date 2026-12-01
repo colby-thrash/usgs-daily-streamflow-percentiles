@@ -30,13 +30,13 @@ LOCAL_TZ = ZoneInfo('America/Chicago')
 def main():
     today = datetime.now(LOCAL_TZ).date()
     yesterday = today - timedelta(days=1)
-    today_str = today.isoformat()          # run date: cache file names, update check
-    yesterday_str = yesterday.isoformat()  # data date: recent values, percentiles, map titles
+    today_str = today.isoformat()          # run date: names of updated cache files
+    yesterday_str = yesterday.isoformat()  # data date: update check, recent values, percentiles, map titles
     print(today_str)
 
     activate_usgs_api_key()
     sites = get_usgs_gage_metadata()
-    flow_data = get_flow_data_time_series(sites.monitoring_location_id, today_str)
+    flow_data = get_flow_data_time_series(sites.monitoring_location_id, today_str, yesterday_str)
 
     for day in N_DAY_WINDOWS:
         print(f"Calculating {day}-day Percentiles")

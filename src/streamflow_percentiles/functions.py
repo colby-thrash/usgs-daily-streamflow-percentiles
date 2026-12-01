@@ -2,7 +2,7 @@
 import os
 import sys
 import glob
-from datetime import datetime, timedelta
+from datetime import timedelta
 from dataretrieval import waterdata
 import pandas as pd
 from .helper_fxns import chunk_data
@@ -100,25 +100,30 @@ def load_local_data(fn):
     return pd.read_csv(fn, parse_dates=['time']).set_index('time')
 
 
-def update_local_data(fn_local, fn_today, site_id, today):
+def update_local_data(fn_local, fn_today, site_id, yesterday):
     '''
-    Update local data if gage data already exists and adding recent data to it.
+    Update local data if gage data already exists by adding recent data to it.
         Loads local data as df
-        Downloads only recent data from USGS API
-        Combine dfs
-        Delete old fn
-        Write data to new fn
+        If it already has yesterday's value, returns it without calling the USGS API
+        Otherwise downloads only the missing recent days from the USGS API
+        If any new data came back: combine dfs, delete old fn, write data to new fn
         Return df
     '''
 
     df_local = load_local_data(fn_local)
     last_local_date = df_local.index[-1].replace(tzinfo=None)
 
-    if last_local_date >= datetime.strptime(today, '%Y-%m-%d'):
+    if str(last_local_date.date()) >= yesterday:
+        print('Local Data Current')
         return df_local
 
+    print('Appending recent USGS API Data to Local Data')
     query_start_date_str = str((last_local_date + timedelta(days=1)).date())
     df_new = get_usgs_daily_api(site_id, start=query_start_date_str)     ## add end = yesterday to get rid of potential date mixup?
+
+    if df_new.empty:
+        # USGS has not posted the missing days yet: keep the file as is
+        return df_local
 
     df = pd.concat([df_local, df_new])
     os.remove(fn_local)
@@ -126,17 +131,17 @@ def update_local_data(fn_local, fn_today, site_id, today):
     return df
 
 
-def get_flow_data_time_series(site_ids, today) -> dict[str, pd.DataFrame]:
+def get_flow_data_time_series(site_ids, today, yesterday) -> dict[str, pd.DataFrame]:
     '''
     Load dict of dfs with updated daily data time series.
     The first run will download all data from USGS API and save locally.
-    Subsequent runs will check for missing local data and will either
-        1. request only new data from USGS API if needed
-        2. load local data with most recent data
+    Subsequent runs load the local file and only call the USGS API
+    if the file is missing data for yesterday.
 
     Input:
         site_ids: iterable of strings of gage site ids. Used in file name and as output dict keys.
-        today: date as str for last data update
+        today: date as str 'YYYY-MM-DD', used to name updated files
+        yesterday: date as str 'YYYY-MM-DD', the most recent day that should have data
 
     Output:
         Dict key: site number [str]
@@ -147,23 +152,15 @@ def get_flow_data_time_series(site_ids, today) -> dict[str, pd.DataFrame]:
     flow_data = {}
 
     for i, site_id in enumerate(site_ids, start=1):
-        # The date in the file name is the date the USGS API was last checked for this gage,
-        # not the date of the last value in the file (daily values can post a day or more late).
-        # A file stamped today means the API was already called today, so it is skipped.
+        # The date in the file name is the date the file was last updated with new data.
+        # Whether to call the USGS API is decided by the last date inside the file, not the name.
         fn_today = os.path.join(DATA_DIR, f'{site_id}_{today}.csv')
         existing_files = sorted(glob.glob(os.path.join(DATA_DIR, f'{site_id}_*.csv')))  # oldest to newest
 
         print(fn_today, f'- {i:03}/{len(site_ids)}', end=' - ')
 
-        if os.path.isfile(fn_today):
-            # API already checked today
-            print('Loading Local Data')
-            df = load_local_data(fn_today)
-
-        elif existing_files:
-            # Checked on an earlier day: download only the new days, don't redownload the whole record
-            print('Appending recent USGS API Data to Local Data')
-            df = update_local_data(existing_files[-1], fn_today, site_id, today)
+        if existing_files:
+            df = update_local_data(existing_files[-1], fn_today, site_id, yesterday)
 
         else:
             # First run for this gage: download the full record
