@@ -112,8 +112,9 @@ def update_local_data(fn_local, fn_today, site_id, yesterday):
     Update local data if gage data already exists by adding recent data to it.
         Loads local data as df
         If it already has yesterday's value, returns it without calling the USGS API
-        Otherwise downloads only the missing recent days from the USGS API
-        If any new data came back: combine dfs, write data to new fn, then delete old fn
+        Otherwise downloads from the first non-approved day (or the day after the last row
+        if all data is approved) so cached provisional rows are replaced by current values
+        If any data came back: replace local rows from that day on, write data to new fn, then delete old fn
         Return df
     '''
 
@@ -124,15 +125,22 @@ def update_local_data(fn_local, fn_today, site_id, yesterday):
         print('Local Data Current')
         return df_local
 
-    print('Appending recent USGS API Data to Local Data')
-    query_start_date_str = str((last_local_date + timedelta(days=1)).date())
-    df_new = get_usgs_daily_api(site_id, start=query_start_date_str)     ## add end = yesterday to get rid of potential date mixup?
+    # Re-request from the first day that isn't approved, so approvals and revisions
+    # replace cached provisional rows. If everything is approved, fetch only new days.
+    not_approved = df_local.index[df_local['approval_status'] != 'Approved']
+    if len(not_approved) > 0:
+        start = not_approved[0]
+    else:
+        start = df_local.index[-1] + timedelta(days=1)
+
+    print('Updating recent and provisional USGS API Data')
+    df_new = get_usgs_daily_api(site_id, start=str(start.date()))     ## add end = yesterday to get rid of potential date mixup?
 
     if df_new.empty:
-        # USGS has not posted the missing days yet: keep the file as is
+        # Nothing returned (not posted yet, or an API problem): keep the file as is
         return df_local
 
-    df = pd.concat([df_local, df_new])
+    df = pd.concat([df_local[df_local.index < start], df_new])
     save_local_data(df, fn_today)
     if fn_local != fn_today:
         # Delete the old file only after the new one is saved
