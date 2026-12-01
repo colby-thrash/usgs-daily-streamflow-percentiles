@@ -1,6 +1,7 @@
 
 import os
-from datetime import date, timedelta
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from streamflow_percentiles.functions import (
     activate_usgs_api_key,
@@ -22,9 +23,12 @@ from streamflow_percentiles.percentile_fxns import (
 
 MAP_DIR = os.path.join('content', 'html-maps')
 N_DAY_WINDOWS = [1, 7, 14, 28]
+# Use Missouri's date, not the runner's clock (GitHub runners use UTC, so a late-evening
+# run would otherwise be stamped with tomorrow's date).
+LOCAL_TZ = ZoneInfo('America/Chicago')
 
 def main():
-    today = date.today()
+    today = datetime.now(LOCAL_TZ).date()
     yesterday = today - timedelta(days=1)
     today_str = today.isoformat()          # run date: cache file names, update check
     yesterday_str = yesterday.isoformat()  # data date: recent values, percentiles, map titles
