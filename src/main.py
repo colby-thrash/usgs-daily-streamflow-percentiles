@@ -23,14 +23,12 @@ from streamflow_percentiles.percentile_fxns import (
 path_maps = os.path.join('content', 'html-maps')
 
 def main():
-    print("Hello from streamflow-percentiles!")
     today_str = str(datetime.today().date())
     yesterday_str = str(datetime.today().date() - timedelta(days=1))
     print(today_str)
     
     activate_usgs_api_key()
     sites = get_usgs_gage_metadata()
-    sites = sites.iloc[:]
     sites_id = sites.monitoring_location_id 
     flow_data = get_flow_data_time_series(sites_id, today_str)
         

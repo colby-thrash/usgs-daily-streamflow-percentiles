@@ -3,10 +3,9 @@ import os
 import sys
 import glob
 from datetime import datetime, timedelta
-from dataretrieval import waterdata, nwis
+from dataretrieval import waterdata
 import pandas as pd
-import hyswap
-from .helper_fxns import qaqc_usgs_data, chunk_data
+from .helper_fxns import chunk_data
 
 path_data = os.path.join('data', 'daily')
 if not os.path.isdir(path_data):
@@ -28,19 +27,6 @@ def activate_usgs_api_key():
         print('USGS API key found successfully')
     except:
         print("Code being run without a USGS API key")
-
-def get_usgs_gage_metadata_nwis(today):
-    
-    state = 'MO'
-    # Query NWIS for what streamgage sites were active within this year
-    sites, _ = nwis.what_sites(
-        stateCd=state, 
-        parameterCd=['00060'], 
-        # period="P1W"
-        startDt=f'{today[:4]}-01-01'
-    ) #, siteType='ST')
-    
-    return sites
 
 def get_usgs_gage_metadata(state_name='Missouri', pcode='00060'):
     '''
