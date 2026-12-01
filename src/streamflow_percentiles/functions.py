@@ -147,18 +147,21 @@ def get_flow_data_time_series(site_ids, today) -> dict[str, pd.DataFrame]:
     flow_data = {}
 
     for i, site_id in enumerate(site_ids, start=1):
+        # The date in the file name is the date the USGS API was last checked for this gage,
+        # not the date of the last value in the file (daily values can post a day or more late).
+        # A file stamped today means the API was already called today, so it is skipped.
         fn_today = os.path.join(DATA_DIR, f'{site_id}_{today}.csv')
-        existing_files = glob.glob(os.path.join(DATA_DIR, f'{site_id}*csv'))
+        existing_files = sorted(glob.glob(os.path.join(DATA_DIR, f'{site_id}_*.csv')))  # oldest to newest
 
         print(fn_today, f'- {i:03}/{len(site_ids)}', end=' - ')
 
         if os.path.isfile(fn_today):
-            # Data already updated today
+            # API already checked today
             print('Loading Local Data')
             df = load_local_data(fn_today)
 
         elif existing_files:
-            # Older local file: download only the new days, don't redownload the whole record
+            # Checked on an earlier day: download only the new days, don't redownload the whole record
             print('Appending recent USGS API Data to Local Data')
             df = update_local_data(existing_files[-1], fn_today, site_id, today)
 
