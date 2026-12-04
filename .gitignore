@@ -17,3 +17,5 @@ data/*
 !data/daily
 !data/gis
 notebooks/
+# Partial cache writes left by a stopped run
+data/daily/*.tmp
