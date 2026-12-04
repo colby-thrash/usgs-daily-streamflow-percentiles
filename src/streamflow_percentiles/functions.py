@@ -100,13 +100,20 @@ def load_local_data(fn):
     return pd.read_csv(fn, parse_dates=['time']).set_index('time')
 
 
+def save_local_data(df, fn):
+    # Write to a temp file, then swap it in, so a stopped run never leaves a partial CSV
+    fn_tmp = fn + '.tmp'
+    df.to_csv(fn_tmp)
+    os.replace(fn_tmp, fn)
+
+
 def update_local_data(fn_local, fn_today, site_id, yesterday):
     '''
     Update local data if gage data already exists by adding recent data to it.
         Loads local data as df
         If it already has yesterday's value, returns it without calling the USGS API
         Otherwise downloads only the missing recent days from the USGS API
-        If any new data came back: combine dfs, delete old fn, write data to new fn
+        If any new data came back: combine dfs, write data to new fn, then delete old fn
         Return df
     '''
 
@@ -126,8 +133,10 @@ def update_local_data(fn_local, fn_today, site_id, yesterday):
         return df_local
 
     df = pd.concat([df_local, df_new])
-    os.remove(fn_local)
-    df.to_csv(fn_today)
+    save_local_data(df, fn_today)
+    if fn_local != fn_today:
+        # Delete the old file only after the new one is saved
+        os.remove(fn_local)
     return df
 
 
@@ -167,7 +176,7 @@ def get_flow_data_time_series(site_ids, today, yesterday) -> dict[str, pd.DataFr
             print('Downloading all data from USGS API')
             df = get_usgs_daily_api(site_id)
             if not df.empty:
-                df.to_csv(fn_today)
+                save_local_data(df, fn_today)
 
         if not df.empty:
             flow_data[site_id] = df
